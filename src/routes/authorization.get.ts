@@ -6,5 +6,10 @@ import { nativeLogin } from '../account/login.ts'
 
 export default handler((ctx) => {
   if (isNativeClient(ctx.url.searchParams.get('client_id'))) return nativeLogin(ctx)
-  return renderPage(ctx, '/signin', login(), 'picker')
+  return renderPage(
+    ctx,
+    '/signin',
+    login(undefined, undefined, undefined, ctx.signups.closed),
+    'picker',
+  )
 })

@@ -17,14 +17,15 @@ import { syncUsername } from './handle.ts'
 import { generationDigest, verifyGeneration } from '../space/generation.ts'
 import { UnsupportedFormat } from '../space/format.ts'
 import { inspectSpace } from '../oauth/preflight.ts'
+import { admitted, signupsClosed } from './signups.ts'
 
 function authenticated({ did, req, origin }: Context) {
   check(did && req.headers.origin === origin, 403)
   return did
 }
 
-export async function beginLogin(context: Context) {
-  check(context.did, 403)
+export async function beginLogin(context: RequestContext) {
+  check(context.did && (await admitted(context, context.did)), 403)
   return accountTransaction(context.db, context.did, async () => {
     const { did, browser } = await checkPage(context)
     const { db } = context
@@ -62,6 +63,8 @@ export async function finishLogin(context: RequestContext) {
       (await db.get(keys.browser(browser))) === did && !(await db.get(keys.resetPending(did))),
       403,
     )
+    // A browser session can outlive the day sign-ups closed. Stop before any Space I/O.
+    check(await admitted(context, did), 403)
     const old = await checkLink(db, did, origin, kid, proof)
     const call = await context.getRemote(context.oauth, did)
     try {
@@ -122,7 +125,14 @@ export async function finishLogin(context: RequestContext) {
 
 export async function connectPage(context: RequestContext) {
   const { db, did, browser } = context
-  if (!did || !browser) return renderPage(context, '/connect', login(), 'picker')
+  if (!did || !browser)
+    return renderPage(
+      context,
+      '/connect',
+      login(undefined, undefined, undefined, context.signups.closed),
+      'picker',
+    )
+  if (!(await admitted(context, did))) return signupsClosed()
   if (await db.get(keys.resetPending(did)))
     return new Response(null, { status: 303, headers: { location: '/reset' } })
   const hint = await accountTransaction(db, did, async () => {

@@ -187,6 +187,7 @@ export function login(
   target?: '/pair' | '/settings' | '/settings/clients',
   mobile?: string,
   retry?: { handle: string; unresolved: boolean },
+  closed?: boolean,
 ) {
   const qr = target === '/pair'
   return String(
@@ -200,6 +201,11 @@ export function login(
             ? 'Sign in with your Bluesky or other Atmosphere account to manage your Firefox devices. You won’t need your Sync recovery key.'
             : 'Sign in with your Bluesky or other Atmosphere account. Your provider will ask you to approve access to your Firefox Space.'}
       </p>
+      {closed && !target && (
+        <p>
+          This server isn’t accepting new accounts. If you’re already set up here, sign in as usual.
+        </p>
+      )}
       <link rel="stylesheet" href="/typeahead.css" />
       <script type="module" src="/typeahead.js"></script>
       <form action="/login" method="post">

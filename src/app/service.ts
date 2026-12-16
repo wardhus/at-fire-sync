@@ -6,6 +6,7 @@ import { scope } from '../space/personal.ts'
 import { remote } from '../space/remote.ts'
 import { dashboard } from '../ui/settings.tsx'
 import { render } from '../http/render.ts'
+import { signupPolicy } from '../account/signups.ts'
 
 function warmDashboard() {
   const content = dashboard({
@@ -30,6 +31,7 @@ export async function createService({ maintenance = true } = {}) {
   const { DATABASE_URL } = process.env
   if (DATABASE_URL !== undefined && !/^postgres(?:ql)?:\/\//.test(DATABASE_URL))
     throw new Error('DATABASE_URL must be a PostgreSQL connection URL.')
+  const signups = signupPolicy()
   const path = DATABASE_URL ?? (process.env.DB || 'unified.sqlite')
   const db = new Store(path)
   let oauth
@@ -49,6 +51,7 @@ export async function createService({ maintenance = true } = {}) {
     origin,
     scope,
     oauth,
+    signups,
   }
 }
 export type Service = Awaited<ReturnType<typeof createService>>

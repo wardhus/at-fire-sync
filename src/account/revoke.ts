@@ -114,6 +114,9 @@ export async function revokeAccount(
   await revokeFlows(db, did)
   await revokeGrants(db, did)
   await removeDevices(db, did)
+  // Closed sign-ups must not lock an account out of setup after its own reset.
+  if (outcome === 'delete') await db.del(keys.member(did))
+  else if (await db.get(keys.link(did))) await db.set(keys.member(did), true)
   for (const key of [keys.devices, keys.syncStatus, keys.existing, keys.link, keys.retainedSpace])
     await db.del(key(did))
   await db.del(keys.uid(profile(did).uid))

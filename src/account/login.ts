@@ -14,8 +14,12 @@ import { check, Failure } from '../core/validation.ts'
 import { hash, random } from '../core/crypto.ts'
 import { nativeRequest } from '../firefox/native.ts'
 import { redirectWithCookie, session } from './browser.ts'
+import { admitted, signupsClosed } from './signups.ts'
 
-export async function startLogin({ db, oauth, scope, body }: RequestContext, event: H3Event) {
+export async function startLogin(
+  { db, oauth, scope, body, signups }: RequestContext,
+  event: H3Event,
+) {
   const form = new URLSearchParams(body)
   const handle = form.get('handle')?.trim().replace(/^@/, '').toLowerCase()
   check(handle && handle.length <= 253 && /^[a-z0-9.-]+\.[a-z][a-z0-9-]*$/.test(handle))
@@ -45,7 +49,7 @@ export async function startLogin({ db, oauth, scope, body }: RequestContext, eve
       throw error
     }
     const response = render(
-      login(target, mobile, { handle, unresolved }),
+      login(target, mobile, { handle, unresolved }, signups.closed),
       'picker',
       unresolved ? 400 : 503,
     )
@@ -85,6 +89,17 @@ export async function callback(ctx: RequestContext, event: H3Event) {
   // OAuth flow into a new browser session after that account has been reset.
   const current = () => currentLogin(db, result.session.did, started)
   await current()
+  // Membership is decided only here, for the account the provider just
+  // authenticated. Checking a typed handle earlier would reveal who is a member.
+  if (!(await admitted(ctx, result.session.did))) {
+    // The SDK already stored this grant. Drop it and any stale browser session.
+    try {
+      await oauth.revoke(result.session.did)
+    } catch {
+      // The provider may be unreachable. The local grant is removed regardless.
+    }
+    return signupsClosed()
+  }
   // Keep device revocation available even when the PDS is offline.
   if (target !== '/settings' && target !== '/settings/clients') {
     const flow = mobile ? 'mobile' : target === '/pair' ? 'pair' : 'signin'
@@ -123,7 +138,12 @@ export function nativeLogin(ctx: RequestContext) {
   return renderPage(
     ctx,
     '/signin',
-    login(undefined, Buffer.from(params.toString()).toString('base64url')),
+    login(
+      undefined,
+      Buffer.from(params.toString()).toString('base64url'),
+      undefined,
+      ctx.signups.closed,
+    ),
     'picker',
   )
 }

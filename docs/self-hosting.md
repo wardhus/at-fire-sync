@@ -90,6 +90,38 @@ Check `/health` for an HTTP and database read check. Verify that
 provider can fetch `/client-metadata.json` and `/jwks.json` without signing in.
 Health alone doesn’t test the PDS. Open `/setup` on your own origin to connect Firefox.
 
+## Close sign-ups
+
+By default, anyone with an Atmosphere account whose provider supports Spaces
+can sign in and set up Sync on your server. To stop accepting new accounts, add
+this to `.env` and recreate the service with `docker compose up -d --wait sync`:
+
+```sh
+SIGNUPS=closed
+SIGNUPS_ALLOW=did:plc:abcdefghijklmnopqrstuvwx,did:web:example.org
+```
+
+With `SIGNUPS=closed`, only two kinds of accounts can sign in:
+
+- Accounts that **already finished setup** on this server. They keep syncing,
+  can add and pair devices, and stay admitted after a Sync reset. Deleting the
+  account ends this.
+- Accounts listed by DID in the optional `SIGNUPS_ALLOW` (commas or spaces).
+  Handles aren’t accepted because they can change owners. An account’s DID is
+  shown in its Atmosphere client, or resolve a handle with
+  `curl "https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=alice.example.org"`.
+
+To run a closed server from the first start, list your own DID in
+`SIGNUPS_ALLOW`. Anyone else is turned away after their provider authenticates
+them, before a browser session, a local grant or a Space is created. The check
+uses the authenticated DID, so typing a handle on the sign-in page never reveals
+who has an account. The server refuses to start on an unrecognized `SIGNUPS`
+value, an entry that isn’t a DID, or `SIGNUPS_ALLOW` without `SIGNUPS=closed`.
+
+Devices that are already connected keep syncing after you close sign-ups, and
+removing a DID from the list does not remove an account that finished setup.
+Its owner can [delete it](guide.md) from Settings.
+
 ## Backups, upgrades and sessions
 
 **Breaking storage change:** this build reads and writes format 3 only.

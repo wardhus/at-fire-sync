@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Operators can [close sign-ups](docs/self-hosting.md#close-sign-ups) with
+  `SIGNUPS=closed`. Accounts already set up keep working, and `SIGNUPS_ALLOW`
+  admits specific DIDs.
+
 ## [0.1.0](https://github.com/nperez0111/at-fire-sync/releases/tag/v0.1.0) — 2026-12-14
 
 ### Added
